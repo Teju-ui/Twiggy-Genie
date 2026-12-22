@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme {
+  --color-twiggy-50: #fff7ed;
+  --color-twiggy-100: #ffedd5;
+  --color-twiggy-500: #fc8019;
+  --color-twiggy-600: #e86c08;
+  --color-twiggy-700: #c25106;
+}
