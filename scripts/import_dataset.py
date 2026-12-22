@@ -86,7 +86,7 @@ def validate_dish(raw: dict, valid_restaurant_ids: set[str]) -> dict:
     }
 
 
-def import_dataset(dataset_dir: Path = DATASET_DIR) -> tuple[int, int]:
+def import_dataset(dataset_dir: Path = DATASET_DIR, force: bool = False) -> tuple[int, int]:
     restaurants_path = dataset_dir / "restaurants.json"
     dishes_path = dataset_dir / "dishes.json"
 
@@ -98,11 +98,18 @@ def import_dataset(dataset_dir: Path = DATASET_DIR) -> tuple[int, int]:
     with open(dishes_path, "r", encoding="utf-8") as f:
         raw_dishes = json.load(f)
 
+    Base.metadata.create_all(bind=engine)
+
+    if not force:
+        with SessionLocal() as session:
+            existing_r = int(session.scalar(select(func.count()).select_from(Restaurant)) or 0)
+            existing_d = int(session.scalar(select(func.count()).select_from(Dish)) or 0)
+            if existing_r == len(raw_restaurants) and existing_d == len(raw_dishes):
+                return existing_r, existing_d
+
     validated_restaurants = [validate_restaurant(r) for r in raw_restaurants]
     valid_restaurant_ids = {r["id"] for r in validated_restaurants}
     validated_dishes = [validate_dish(d, valid_restaurant_ids) for d in raw_dishes]
-
-    Base.metadata.create_all(bind=engine)
 
     with SessionLocal() as session:
         for r_data in validated_restaurants:

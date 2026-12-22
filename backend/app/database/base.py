@@ -5,16 +5,24 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 
 def get_database_url() -> str:
-    url = os.getenv("DATABASE_URL", "sqlite:///./twiggy_genie.db")
+    url = os.getenv("DATABASE_URL", "sqlite:///./twiggy_genie.db").strip()
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql://", 1)
+    if url.startswith("postgresql://") and "neon.tech" in url and "sslmode=" not in url:
+        sep = "&" if "?" in url else "?"
+        url = f"{url}{sep}sslmode=require"
     return url
 
 
 DATABASE_URL = get_database_url()
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, connect_args=connect_args, pool_pre_ping=True)
+engine = create_engine(
+    DATABASE_URL,
+    connect_args=connect_args,
+    pool_pre_ping=True,
+    pool_recycle=300,
+)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

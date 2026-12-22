@@ -249,10 +249,29 @@ def _serialize_order(db: Session, order: Order) -> OrderResponse:
     )
 
 
+def _sync_order_lifecycle(db: Session, order: Order) -> None:
+    """Catch up order status based on elapsed time so Render free-tier sleep never stalls tracking."""
+    if order.status not in ORDER_STATUS_FLOW[:-1]:
+        return
+    interval = max(1, get_settings().ORDER_SIMULATOR_INTERVAL_SECONDS)
+    now = datetime.now(timezone.utc)
+    elapsed = (now - _as_utc(order.updated_at)).total_seconds()
+    steps = int(elapsed // interval)
+    if steps > 0:
+        idx = ORDER_STATUS_FLOW.index(order.status)
+        new_idx = min(len(ORDER_STATUS_FLOW) - 1, idx + steps)
+        if new_idx != idx:
+            order.status = ORDER_STATUS_FLOW[new_idx]
+            order.updated_at = now
+            db.commit()
+            db.refresh(order)
+
+
 def track_order(db: Session, user: User, order_id: str) -> OrderResponse:
     order = db.get(Order, order_id)
     if not order or order.user_id != user.id:
         raise GuardrailError("Order not found.", code="ORDER_NOT_FOUND", status_code=404)
+    _sync_order_lifecycle(db, order)
     return _serialize_order(db, order)
 
 
@@ -260,6 +279,8 @@ def list_orders(db: Session, user: User) -> list[OrderResponse]:
     orders = db.scalars(
         select(Order).where(Order.user_id == user.id).order_by(Order.created_at.desc())
     ).all()
+    for o in orders:
+        _sync_order_lifecycle(db, o)
     return [_serialize_order(db, o) for o in orders]
 
 

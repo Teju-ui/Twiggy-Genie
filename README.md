@@ -129,10 +129,18 @@ Register any account via the UI (`/register`) or generate an isolated test user 
 - **Development**: Used AI coding assistance for scaffolding, schema validation, test generation, and debugging; every endpoint, MCP tool, guardrail, and UI flow was verified by running `pytest`, `vitest`, `vite build`, and live `run_evals.py`.
 - **Runtime**: Google Gemini (`gemini-2.5-flash`) is used exclusively for natural-language understanding and native function calling to the `/mcp` server. All safety, diet, allergen, budget, and confirmation checks are enforced deterministically in backend Python code.
 
-## Deployment (Phase 7)
+## Deployment (Phase 7 — 100% Free Tier)
 
-- **Backend + MCP Server (Render)**: Use [render.yaml](render.yaml) with PostgreSQL, `JWT_SECRET_KEY`, `GEMINI_API_KEY`, `MCP_SERVER_URL`, and `CORS_ORIGINS`.
-- **Frontend (Vercel)**: Deploy `frontend/` with `VITE_API_BASE_URL` pointing to the Render backend URL ([frontend/vercel.json](frontend/vercel.json)).
+1. **PostgreSQL Database (Neon — Free, No 30-Day Expiry)**:
+   - Create a free project on [Neon](https://neon.tech).
+   - Copy your PostgreSQL connection string (`postgresql://<user>:<password>@<host>/<db>?sslmode=require`).
+   - Do not use Render's free PostgreSQL if your app must stay live beyond 30 days.
+2. **Backend + MCP Server (Render Free Web Service)**:
+   - Connect your GitHub repo using [render.yaml](render.yaml) (`plan: free`).
+   - Set environment variables in Render: `DATABASE_URL` (your Neon SSL URL), `GEMINI_API_KEY`, and `CORS_ORIGINS` (your Vercel URL).
+   - On startup, `scripts/import_dataset.py` idempotently creates tables and seeds the 120 restaurants and 3,000 dishes.
+3. **Frontend (Vercel)**:
+   - Deploy `frontend/` with `VITE_API_BASE_URL` pointing to your Render backend URL ([frontend/vercel.json](frontend/vercel.json)).
 
 ## Environment Variables
 
